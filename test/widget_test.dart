@@ -50,7 +50,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Fun Facts'), findsWidgets);
-    expect(find.textContaining('Garu kaki kiri'), findsOneWidget);
+    await tester.drag(
+      find.byKey(const Key('fun-fact-page-view')),
+      const Offset(-300, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Fact 2 · swipe for another'), findsOneWidget);
   });
 
   testWidgets('existing profiles can be switched and deleted', (tester) async {

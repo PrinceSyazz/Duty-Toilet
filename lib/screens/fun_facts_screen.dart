@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../models/fun_fact.dart';
+import '../state/fun_fact_deck.dart';
 import '../theme/app_theme.dart';
 import '../widgets/duty_card.dart';
 import '../widgets/screen_heading.dart';
@@ -13,25 +15,8 @@ class FunFactsScreen extends StatefulWidget {
 
 class _FunFactsScreenState extends State<FunFactsScreen> {
   final _factController = PageController();
+  final _deck = FunFactDeck();
   int _currentFact = 0;
-
-  static const _facts = [
-    (
-      emoji: '🧻',
-      category: 'BATHROOM WISDOM',
-      text:
-          'Fun fact by Danish Mateen: Garu kaki kiri lagi baik dari garu bontot.',
-      color: Color(0xFFFFE7B8),
-    ),
-    (
-      emoji: '🙌',
-      category: 'VERY SCIENTIFIC-ISH',
-      text:
-          'Humans can scratch up to 50 times per minute! (A highly '
-          'questionable bathroom estimate, not a scientific maximum.)',
-      color: Color(0xFFE8EFD9),
-    ),
-  ];
 
   @override
   void dispose() {
@@ -60,63 +45,30 @@ class _FunFactsScreenState extends State<FunFactsScreen> {
                 child: PageView.builder(
                   key: const Key('fun-fact-page-view'),
                   controller: _factController,
-                  itemCount: _facts.length,
                   onPageChanged: (index) {
                     setState(() => _currentFact = index);
                   },
                   itemBuilder: (context, index) {
-                    final fact = _facts[index];
+                    final fact = _deck.factAt(index);
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 6),
-                      child: DutyCard(
-                        color: fact.color,
-                        padding: const EdgeInsets.all(26),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              fact.category,
-                              style: const TextStyle(
-                                color: DutyColors.brown,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 1.2,
-                              ),
-                            ),
-                            const Spacer(),
-                            Center(
-                              child: Text(
-                                fact.emoji,
-                                style: const TextStyle(fontSize: 74),
-                              ),
-                            ),
-                            const Spacer(),
-                            Text(
-                              fact.text,
-                              style: Theme.of(
-                                context,
-                              ).textTheme.titleLarge?.copyWith(height: 1.35),
-                            ),
-                          ],
-                        ),
-                      ),
+                      child: _FunFactCard(fact: fact),
                     );
                   },
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(_facts.length, (index) {
+                children: List.generate(_deck.factCount, (index) {
+                  final selected = _currentFact % _deck.factCount == index;
                   return AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
                     margin: const EdgeInsets.symmetric(horizontal: 4),
-                    width: _currentFact == index ? 20 : 7,
+                    width: selected ? 20 : 7,
                     height: 7,
                     decoration: BoxDecoration(
-                      color: _currentFact == index
-                          ? DutyColors.orange
-                          : DutyColors.line,
+                      color: selected ? DutyColors.orange : DutyColors.line,
                       borderRadius: BorderRadius.circular(8),
                     ),
                   );
@@ -125,13 +77,50 @@ class _FunFactsScreenState extends State<FunFactsScreen> {
               const SizedBox(height: 8),
               Center(
                 child: Text(
-                  'Swipe to reveal the next one',
+                  'Fact ${_currentFact + 1} · swipe for another',
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _FunFactCard extends StatelessWidget {
+  const _FunFactCard({required this.fact});
+
+  final FunFact fact;
+
+  @override
+  Widget build(BuildContext context) {
+    return DutyCard(
+      color: fact.color,
+      padding: const EdgeInsets.all(26),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            fact.category,
+            style: const TextStyle(
+              color: DutyColors.brown,
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.2,
+            ),
+          ),
+          const Spacer(),
+          Center(child: Text(fact.emoji, style: const TextStyle(fontSize: 74))),
+          const Spacer(),
+          Text(
+            fact.text,
+            style: Theme.of(
+              context,
+            ).textTheme.titleLarge?.copyWith(height: 1.35),
+          ),
+        ],
       ),
     );
   }
