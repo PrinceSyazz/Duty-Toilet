@@ -29,10 +29,12 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   bool _recoveryDialogOpen = false;
   int _completedSessionsRevision = 0;
+  int _lastTimerCompletionRevision = 0;
 
   @override
   void initState() {
     super.initState();
+    _lastTimerCompletionRevision = widget.timerStore.completionRevision;
     widget.timerStore.addListener(_handleTimerChanged);
     _handleTimerChanged();
   }
@@ -43,6 +45,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (oldWidget.timerStore != widget.timerStore) {
       oldWidget.timerStore.removeListener(_handleTimerChanged);
       widget.timerStore.addListener(_handleTimerChanged);
+      _lastTimerCompletionRevision = widget.timerStore.completionRevision;
       _handleTimerChanged();
     }
   }
@@ -54,6 +57,12 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _handleTimerChanged() {
+    if (_lastTimerCompletionRevision != widget.timerStore.completionRevision) {
+      _lastTimerCompletionRevision = widget.timerStore.completionRevision;
+      if (mounted) {
+        setState(() => _completedSessionsRevision++);
+      }
+    }
     if (!mounted ||
         !widget.timerStore.isAwaitingRecoveryDecision ||
         _recoveryDialogOpen) {
@@ -134,10 +143,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _stopTimer() async {
     try {
-      final session = await widget.timerStore.stop();
-      if (session != null && mounted) {
-        setState(() => _completedSessionsRevision++);
-      }
+      await widget.timerStore.stop();
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

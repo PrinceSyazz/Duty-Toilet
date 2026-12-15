@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../state/floating_timer_controller.dart';
 import '../state/profile_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/duty_card.dart';
@@ -7,9 +8,14 @@ import '../widgets/profile_avatar.dart';
 import '../widgets/screen_heading.dart';
 
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({required this.profileStore, super.key});
+  const SettingsScreen({
+    required this.profileStore,
+    required this.floatingTimerController,
+    super.key,
+  });
 
   final ProfileStore profileStore;
+  final FloatingTimerController floatingTimerController;
 
   @override
   Widget build(BuildContext context) {
@@ -73,29 +79,7 @@ class SettingsScreen extends StatelessWidget {
                 onTap: () => _confirmDeleteProfile(context, profile.id),
               ),
               const SizedBox(height: 12),
-              const DutyCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Floating timer',
-                      style: TextStyle(
-                        color: DutyColors.ink,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    SizedBox(height: 5),
-                    Text(
-                      'Android overlay controls arrive in Phase 6.',
-                      style: TextStyle(
-                        color: DutyColors.muted,
-                        fontSize: 13,
-                        height: 1.4,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              _FloatingTimerSettings(controller: floatingTimerController),
               const SizedBox(height: 24),
               Text(
                 'ABOUT DUTY',
@@ -169,6 +153,94 @@ class SettingsScreen extends StatelessWidget {
       }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not delete this profile: $error')),
+      );
+    }
+  }
+}
+
+class _FloatingTimerSettings extends StatelessWidget {
+  const _FloatingTimerSettings({required this.controller});
+
+  final FloatingTimerController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) => DutyCard(
+        padding: const EdgeInsets.fromLTRB(12, 12, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SwitchListTile(
+              key: const Key('floating-timer-switch'),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+              title: Text(
+                'Floating timer',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              subtitle: Text(
+                !controller.isSupported
+                    ? 'Available on Android only. The normal timer still works.'
+                    : controller.hasPermission
+                    ? 'Overlay permission granted.'
+                    : 'Allow DUTY to appear above other apps.',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              value: controller.isEnabled,
+              onChanged: controller.isLoading || controller.isUpdating
+                  ? null
+                  : (enabled) => _setEnabled(context, enabled),
+            ),
+            if (controller.isSupported && !controller.hasPermission) ...[
+              const SizedBox(height: 6),
+              OutlinedButton.icon(
+                key: const Key('grant-overlay-permission'),
+                onPressed: () => _requestPermission(context),
+                icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                label: const Text('Grant overlay access'),
+              ),
+            ],
+            if (controller.error != null) ...[
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Text(
+                  controller.error.toString(),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: DutyColors.brown),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _setEnabled(BuildContext context, bool enabled) async {
+    try {
+      await controller.setEnabled(enabled);
+    } catch (error) {
+      if (!context.mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not update floating timer: $error')),
+      );
+    }
+  }
+
+  Future<void> _requestPermission(BuildContext context) async {
+    try {
+      await controller.requestPermission();
+    } catch (error) {
+      if (!context.mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not open overlay settings: $error')),
       );
     }
   }

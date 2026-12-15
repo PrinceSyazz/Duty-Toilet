@@ -23,6 +23,7 @@ class TimerStore extends ChangeNotifier with WidgetsBindingObserver {
   bool _isLoading = false;
   bool _isAwaitingRecoveryDecision = false;
   bool _isProcessing = false;
+  int _completionRevision = 0;
   Object? _error;
 
   ActiveSession? get activeSession => _activeSession;
@@ -31,6 +32,7 @@ class TimerStore extends ChangeNotifier with WidgetsBindingObserver {
   bool get isProcessing => _isProcessing;
   Object? get error => _error;
   int? get profileId => _profileId;
+  int get completionRevision => _completionRevision;
 
   Duration get elapsed {
     final activeSession = _activeSession;
@@ -125,6 +127,7 @@ class TimerStore extends ChangeNotifier with WidgetsBindingObserver {
       if (_profileId == profileId) {
         _activeSession = null;
         _isAwaitingRecoveryDecision = false;
+        _completionRevision++;
         _ticker?.cancel();
         _ticker = null;
       }
@@ -145,6 +148,35 @@ class TimerStore extends ChangeNotifier with WidgetsBindingObserver {
     _isAwaitingRecoveryDecision = false;
     _startTicker();
     notifyListeners();
+  }
+
+  Future<void> refreshActiveSession() async {
+    final profileId = _profileId;
+    if (profileId == null || _isAwaitingRecoveryDecision) {
+      return;
+    }
+
+    try {
+      final refreshedSession = await _repository.getActiveSession(profileId);
+      if (_profileId != profileId) {
+        return;
+      }
+      if (_activeSession != null && refreshedSession == null) {
+        _activeSession = null;
+        _ticker?.cancel();
+        _ticker = null;
+        _completionRevision++;
+      } else if (_activeSession == null && refreshedSession != null) {
+        _activeSession = refreshedSession;
+        _isAwaitingRecoveryDecision = true;
+        _startTicker();
+      }
+      _error = null;
+      notifyListeners();
+    } catch (error) {
+      _error = error;
+      notifyListeners();
+    }
   }
 
   Future<void> discardRecoveredSession() async {
@@ -180,7 +212,7 @@ class TimerStore extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && _activeSession != null) {
-      notifyListeners();
+      unawaited(refreshActiveSession());
     }
   }
 

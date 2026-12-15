@@ -115,6 +115,26 @@ class DatabaseHelper {
     return int.tryParse(rows.single['value']! as String);
   }
 
+  Future<String?> getSetting(String key) async {
+    final database = await this.database;
+    final rows = await database.query(
+      'app_settings',
+      columns: ['value'],
+      where: 'key = ?',
+      whereArgs: [key],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : rows.single['value']! as String;
+  }
+
+  Future<void> setSetting(String key, String value) async {
+    final database = await this.database;
+    await database.insert('app_settings', {
+      'key': key,
+      'value': value,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
   Future<void> setActiveProfileId(int? id) async {
     final database = await this.database;
     if (id == null) {

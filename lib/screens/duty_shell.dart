@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/session_repository.dart';
 import '../models/profile.dart';
+import '../state/floating_timer_controller.dart';
 import '../state/profile_store.dart';
 import '../state/timer_store.dart';
 import '../theme/app_theme.dart';
@@ -15,6 +16,7 @@ class DutyShell extends StatefulWidget {
   const DutyShell({
     required this.profileStore,
     required this.timerStore,
+    required this.floatingTimerController,
     required this.sessionRepository,
     required this.profile,
     super.key,
@@ -22,6 +24,7 @@ class DutyShell extends StatefulWidget {
 
   final ProfileStore profileStore;
   final TimerStore timerStore;
+  final FloatingTimerController floatingTimerController;
   final SessionRepository sessionRepository;
   final Profile profile;
 
@@ -155,7 +158,10 @@ class _DutyShellState extends State<DutyShell> {
                     repository: widget.sessionRepository,
                   ),
                   const FunFactsScreen(),
-                  SettingsScreen(profileStore: widget.profileStore),
+                  SettingsScreen(
+                    profileStore: widget.profileStore,
+                    floatingTimerController: widget.floatingTimerController,
+                  ),
                 ],
               ),
             ),

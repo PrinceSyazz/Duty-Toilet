@@ -1,15 +1,17 @@
 import 'package:duty/app.dart';
 import 'package:duty/data/profile_repository.dart';
 import 'package:duty/data/session_repository.dart';
+import 'package:duty/data/settings_repository.dart';
 import 'package:duty/models/profile.dart';
 import 'package:duty/models/session.dart';
+import 'package:duty/services/floating_overlay_platform.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets('creates a profile and opens the Home screen', (tester) async {
     await tester.pumpWidget(
-      DutyApp(
+      _createApp(
         profileRepository: _MemoryProfileRepository(),
         sessionRepository: _MemorySessionRepository(),
       ),
@@ -27,7 +29,7 @@ void main() {
 
   testWidgets('bottom navigation and home swipe stay in sync', (tester) async {
     await tester.pumpWidget(
-      DutyApp(
+      _createApp(
         profileRepository: _MemoryProfileRepository(),
         sessionRepository: _MemorySessionRepository(),
       ),
@@ -64,7 +66,7 @@ void main() {
     await repository.createProfile(name: 'Sam', avatar: '🐻');
     await repository.setActiveProfileId(1);
     await tester.pumpWidget(
-      DutyApp(
+      _createApp(
         profileRepository: repository,
         sessionRepository: sessionRepository,
       ),
@@ -95,7 +97,7 @@ void main() {
     final profile = await profiles.createProfile(name: 'Alex', avatar: '🐻');
     await profiles.setActiveProfileId(profile.id);
     await tester.pumpWidget(
-      DutyApp(
+      _createApp(
         profileRepository: profiles,
         sessionRepository: sessionRepository,
       ),
@@ -128,7 +130,7 @@ void main() {
       startTime: DateTime.now().toUtc().subtract(const Duration(minutes: 2)),
     );
     await tester.pumpWidget(
-      DutyApp(
+      _createApp(
         profileRepository: profiles,
         sessionRepository: sessionRepository,
       ),
@@ -174,7 +176,7 @@ void main() {
       ),
     ]);
     await tester.pumpWidget(
-      DutyApp(
+      _createApp(
         profileRepository: profiles,
         sessionRepository: sessionRepository,
       ),
@@ -204,6 +206,53 @@ void main() {
     expect(find.byKey(const Key('history-end-date')), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
   });
+}
+
+DutyApp _createApp({
+  required ProfileRepository profileRepository,
+  required SessionRepository sessionRepository,
+}) {
+  return DutyApp(
+    profileRepository: profileRepository,
+    sessionRepository: sessionRepository,
+    settingsRepository: _MemorySettingsRepository(),
+    floatingOverlayPlatform: _FakeFloatingOverlayPlatform(),
+  );
+}
+
+class _MemorySettingsRepository implements SettingsRepository {
+  bool floatingTimerEnabled = false;
+
+  @override
+  Future<bool> getFloatingTimerEnabled() async => floatingTimerEnabled;
+
+  @override
+  Future<void> setFloatingTimerEnabled(bool value) async {
+    floatingTimerEnabled = value;
+  }
+}
+
+class _FakeFloatingOverlayPlatform implements FloatingOverlayPlatform {
+  @override
+  bool get isSupported => false;
+
+  @override
+  Stream<int> get stoppedProfileIds => const Stream<int>.empty();
+
+  @override
+  Future<bool> hasPermission() async => false;
+
+  @override
+  Future<void> requestPermission() async {}
+
+  @override
+  Future<void> start({
+    required int profileId,
+    required int startTimeMillis,
+  }) async {}
+
+  @override
+  Future<void> stop() async {}
 }
 
 class _MemorySessionRepository implements SessionRepository {

@@ -4,12 +4,14 @@ DUTY is a playful, offline-first toilet-time tracker for Android. It is built
 with Flutter and stores personal information on the device; there is no
 registration or backend.
 
-> **Development status:** Phases 1–5 are implemented. DUTY now stores profiles
+> **Development status:** Phases 1–6 are implemented. DUTY now stores profiles
 > and active/completed sessions in SQLite, uses timestamp-derived timer
 > calculations, saves STOP results transactionally, prompts users to resume or
 > discard an interrupted timer, and provides daily/weekly/monthly/custom
-> history with statistics, and an offline randomized Fun Facts deck. The
-> Android floating timer is still planned.
+> history with statistics, an offline randomized Fun Facts deck, and an
+> optional Android floating timer. The floating timer compiles and its Dart
+> permission/synchronization flows are covered by tests; overlay behavior still
+> needs validation on a physical Android device or emulator.
 
 ## Prerequisites
 
@@ -49,17 +51,29 @@ flutter build apk --release
 The APK is written to
 `build/app/outputs/flutter-apk/app-release.apk`.
 
-Android overlay and notification permissions will be documented here when
-those optional timer features are implemented. The current Phase 1 app does not
-request special Android permissions.
+## Floating timer
+
+On Android, open **Settings** in DUTY and enable **Floating timer**. The first
+use asks you to grant **Display over other apps** access in Android Settings;
+return to DUTY after granting it. The timer can then be moved around the screen,
+tapped to expand its controls, and stopped from either the overlay or the
+foreground notification. Stopping from either control saves the active session
+locally. If overlay access is denied, the regular in-app timer remains
+available. Floating overlays are not supported on other platforms.
+
+Android may require notification permission for the foreground notification
+to appear in the notification drawer. The overlay's STOP control remains
+available while the overlay is visible.
 
 ## Project structure
 
 ```text
 lib/
   app.dart
+  data/
   main.dart
   models/
+  services/
   screens/
   state/
   theme/
@@ -74,4 +88,7 @@ active timers. Timer start, stop, and interrupted-session recovery are
 implemented. History uses Monday-based weeks and local calendar dates for
 daily, monthly, and custom filters. Period summaries include count, total,
 average, longest, and shortest session duration. Fun facts are bundled locally
-and reshuffled without adjacent repeats.
+and reshuffled without adjacent repeats. The optional Android floating timer
+uses a foreground service and the existing SQLite database; Android
+device-specific overlay and notification behavior has not yet been visually
+tested.
