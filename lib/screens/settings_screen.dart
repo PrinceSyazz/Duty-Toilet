@@ -62,6 +62,17 @@ class SettingsScreen extends StatelessWidget {
                 onTap: profileStore.showProfileSelection,
               ),
               const SizedBox(height: 12),
+              _SettingRow(
+                icon: Icons.delete_outline_rounded,
+                title: 'Delete this profile',
+                subtitle: 'Remove this profile and its local data.',
+                trailing: const Icon(
+                  Icons.chevron_right_rounded,
+                  color: DutyColors.orange,
+                ),
+                onTap: () => _confirmDeleteProfile(context, profile.id),
+              ),
+              const SizedBox(height: 12),
               const DutyCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -115,6 +126,51 @@ class SettingsScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _confirmDeleteProfile(
+    BuildContext context,
+    int profileId,
+  ) async {
+    final profileName = profileStore.activeProfile?.name ?? 'this profile';
+    final shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete profile?'),
+        content: Text(
+          'Delete $profileName and all sessions saved for this profile? '
+          'This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: DutyColors.brown,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Delete profile'),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldDelete != true || !context.mounted) {
+      return;
+    }
+    try {
+      await profileStore.deleteProfile(profileId);
+    } catch (error) {
+      if (!context.mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not delete this profile: $error')),
+      );
+    }
   }
 }
 

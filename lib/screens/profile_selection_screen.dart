@@ -29,14 +29,36 @@ class _ProfileSelectionScreenState extends State<ProfileSelectionScreen> {
     super.dispose();
   }
 
-  void _createProfile() {
+  Future<void> _createProfile() async {
     if (!_formKey.currentState!.validate()) {
       return;
     }
-    widget.profileStore.createProfile(
-      name: _nameController.text,
-      avatar: _selectedAvatar,
-    );
+    try {
+      await widget.profileStore.createProfile(
+        name: _nameController.text,
+        avatar: _selectedAvatar,
+      );
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not save this profile: $error')),
+      );
+    }
+  }
+
+  Future<void> _selectProfile(int id) async {
+    try {
+      await widget.profileStore.selectProfile(id);
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not switch profiles: $error')),
+      );
+    }
   }
 
   @override
@@ -74,8 +96,7 @@ class _ProfileSelectionScreenState extends State<ProfileSelectionScreen> {
                         padding: const EdgeInsets.only(bottom: 10),
                         child: _ProfileOption(
                           profile: profile,
-                          onTap: () =>
-                              widget.profileStore.selectProfile(profile.id),
+                          onTap: () => _selectProfile(profile.id),
                         ),
                       ),
                     ),
@@ -169,8 +190,8 @@ class _ProfileSelectionScreenState extends State<ProfileSelectionScreen> {
                         const SizedBox(height: 14),
                         const Center(
                           child: Text(
-                            'No account or cloud. This first build keeps '
-                            'profiles only until the app closes.',
+                            'No account or cloud. Your profiles stay on '
+                            'this device.',
                             style: TextStyle(
                               color: DutyColors.muted,
                               fontSize: 12,

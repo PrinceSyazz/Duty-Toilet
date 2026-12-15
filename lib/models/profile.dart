@@ -6,7 +6,7 @@ class Profile {
     required this.createdAt,
   });
 
-  final String id;
+  final int id;
   final String name;
   final String avatar;
   final DateTime createdAt;

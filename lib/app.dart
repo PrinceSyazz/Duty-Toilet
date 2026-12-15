@@ -1,19 +1,32 @@
 import 'package:flutter/material.dart';
 
+import 'data/profile_repository.dart';
 import 'screens/duty_shell.dart';
 import 'screens/profile_selection_screen.dart';
 import 'state/profile_store.dart';
 import 'theme/app_theme.dart';
 
 class DutyApp extends StatefulWidget {
-  const DutyApp({super.key});
+  const DutyApp({this.profileRepository, super.key});
+
+  final ProfileRepository? profileRepository;
 
   @override
   State<DutyApp> createState() => _DutyAppState();
 }
 
 class _DutyAppState extends State<DutyApp> {
-  final ProfileStore _profileStore = ProfileStore();
+  late final ProfileStore _profileStore;
+  late final Future<void> _initialization;
+
+  @override
+  void initState() {
+    super.initState();
+    _profileStore = ProfileStore(
+      repository: widget.profileRepository ?? SqliteProfileRepository(),
+    );
+    _initialization = _profileStore.initialize();
+  }
 
   @override
   void dispose() {
@@ -27,15 +40,51 @@ class _DutyAppState extends State<DutyApp> {
       title: 'DUTY',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      home: AnimatedBuilder(
-        animation: _profileStore,
-        builder: (context, _) {
-          final activeProfile = _profileStore.activeProfile;
-          if (activeProfile == null) {
-            return ProfileSelectionScreen(profileStore: _profileStore);
+      home: FutureBuilder<void>(
+        future: _initialization,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return _StartupError(error: snapshot.error!);
           }
-          return DutyShell(profileStore: _profileStore, profile: activeProfile);
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Scaffold(
+              body: Center(
+                child: CircularProgressIndicator(color: DutyColors.orange),
+              ),
+            );
+          }
+          return AnimatedBuilder(
+            animation: _profileStore,
+            builder: (context, _) {
+              final activeProfile = _profileStore.activeProfile;
+              if (activeProfile == null) {
+                return ProfileSelectionScreen(profileStore: _profileStore);
+              }
+              return DutyShell(
+                profileStore: _profileStore,
+                profile: activeProfile,
+              );
+            },
+          );
         },
+      ),
+    );
+  }
+}
+
+class _StartupError extends StatelessWidget {
+  const _StartupError({required this.error});
+
+  final Object error;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text('Could not open DUTY local storage:\n$error'),
+        ),
       ),
     );
   }
