@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/profile.dart';
 import '../state/profile_store.dart';
+import '../state/timer_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/profile_avatar.dart';
 import 'fun_facts_screen.dart';
@@ -12,11 +13,13 @@ import 'settings_screen.dart';
 class DutyShell extends StatefulWidget {
   const DutyShell({
     required this.profileStore,
+    required this.timerStore,
     required this.profile,
     super.key,
   });
 
   final ProfileStore profileStore;
+  final TimerStore timerStore;
   final Profile profile;
 
   @override
@@ -54,6 +57,12 @@ class _DutyShellState extends State<DutyShell> {
   final _pageController = PageController();
   int _selectedIndex = 0;
   bool _isNavigatingFromBottomBar = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.timerStore.loadForProfile(widget.profile.id);
+  }
 
   @override
   void dispose() {
@@ -132,7 +141,10 @@ class _DutyShellState extends State<DutyShell> {
                 controller: _pageController,
                 onPageChanged: _handlePageChanged,
                 children: [
-                  HomeScreen(onNavigate: _goToPage),
+                  HomeScreen(
+                    onNavigate: _goToPage,
+                    timerStore: widget.timerStore,
+                  ),
                   const HistoryScreen(),
                   const FunFactsScreen(),
                   SettingsScreen(profileStore: widget.profileStore),

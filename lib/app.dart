@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 
 import 'data/profile_repository.dart';
+import 'data/session_repository.dart';
 import 'screens/duty_shell.dart';
 import 'screens/profile_selection_screen.dart';
 import 'state/profile_store.dart';
+import 'state/timer_store.dart';
 import 'theme/app_theme.dart';
 
 class DutyApp extends StatefulWidget {
-  const DutyApp({this.profileRepository, super.key});
+  const DutyApp({this.profileRepository, this.sessionRepository, super.key});
 
   final ProfileRepository? profileRepository;
+  final SessionRepository? sessionRepository;
 
   @override
   State<DutyApp> createState() => _DutyAppState();
@@ -17,6 +20,7 @@ class DutyApp extends StatefulWidget {
 
 class _DutyAppState extends State<DutyApp> {
   late final ProfileStore _profileStore;
+  late final TimerStore _timerStore;
   late final Future<void> _initialization;
 
   @override
@@ -25,12 +29,16 @@ class _DutyAppState extends State<DutyApp> {
     _profileStore = ProfileStore(
       repository: widget.profileRepository ?? SqliteProfileRepository(),
     );
+    _timerStore = TimerStore(
+      repository: widget.sessionRepository ?? SqliteSessionRepository(),
+    );
     _initialization = _profileStore.initialize();
   }
 
   @override
   void dispose() {
     _profileStore.dispose();
+    _timerStore.dispose();
     super.dispose();
   }
 
@@ -62,6 +70,7 @@ class _DutyAppState extends State<DutyApp> {
               }
               return DutyShell(
                 profileStore: _profileStore,
+                timerStore: _timerStore,
                 profile: activeProfile,
               );
             },

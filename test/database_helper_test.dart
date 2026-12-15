@@ -127,4 +127,39 @@ void main() {
       throwsA(isA<DatabaseException>()),
     );
   });
+
+  test(
+    'an active timer survives reopening and stop saves its duration',
+    () async {
+      final profile = await databaseHelper.createProfile(
+        name: 'Alex',
+        avatar: '🐻',
+      );
+      final startTime = DateTime.utc(2026, 12, 15, 5);
+      final endTime = startTime.add(const Duration(minutes: 4, seconds: 12));
+      await databaseHelper.startActiveSession(
+        profileId: profile.id,
+        startTime: startTime,
+      );
+      await databaseHelper.close();
+      databaseHelper = DatabaseHelper(
+        factory: databaseFactoryFfi,
+        databasePathProvider: () async => databaseDirectory.path,
+      );
+
+      final unfinished = await databaseHelper.getActiveSession(profile.id);
+      expect(unfinished?.startTime, startTime);
+
+      final completed = await databaseHelper.completeActiveSession(
+        profileId: profile.id,
+        endTime: endTime,
+      );
+      expect(completed.durationSeconds, 252);
+      expect(await databaseHelper.getActiveSession(profile.id), isNull);
+      expect(
+        (await databaseHelper.getSessions(profileId: profile.id)).single.id,
+        completed.id,
+      );
+    },
+  );
 }

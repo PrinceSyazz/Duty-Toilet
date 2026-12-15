@@ -2,6 +2,7 @@ import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../models/profile.dart';
+import '../models/session.dart';
 
 class DatabaseHelper {
   DatabaseHelper({
@@ -152,6 +153,118 @@ class DatabaseHelper {
     });
   }
 
+  Future<ActiveSession?> getActiveSession(int profileId) async {
+    final database = await this.database;
+    final rows = await database.query(
+      'active_sessions',
+      where: 'user_id = ?',
+      whereArgs: [profileId],
+      limit: 1,
+    );
+    if (rows.isEmpty) {
+      return null;
+    }
+    final row = rows.single;
+    return ActiveSession(
+      id: row['id']! as int,
+      profileId: row['user_id']! as int,
+      startTime: DateTime.parse(row['start_time']! as String).toUtc(),
+    );
+  }
+
+  Future<ActiveSession> startActiveSession({
+    required int profileId,
+    required DateTime startTime,
+  }) async {
+    final database = await this.database;
+    final id = await database.insert('active_sessions', {
+      'user_id': profileId,
+      'start_time': startTime.toUtc().toIso8601String(),
+    });
+    return ActiveSession(
+      id: id,
+      profileId: profileId,
+      startTime: startTime.toUtc(),
+    );
+  }
+
+  Future<void> discardActiveSession(int profileId) async {
+    final database = await this.database;
+    await database.delete(
+      'active_sessions',
+      where: 'user_id = ?',
+      whereArgs: [profileId],
+    );
+  }
+
+  Future<Session> completeActiveSession({
+    required int profileId,
+    required DateTime endTime,
+  }) async {
+    final database = await this.database;
+    return database.transaction((transaction) async {
+      final rows = await transaction.query(
+        'active_sessions',
+        where: 'user_id = ?',
+        whereArgs: [profileId],
+        limit: 1,
+      );
+      if (rows.isEmpty) {
+        throw StateError('There is no active session for profile $profileId.');
+      }
+
+      final startTime = DateTime.parse(
+        rows.single['start_time']! as String,
+      ).toUtc();
+      final completedAt = endTime.toUtc();
+      final elapsedSeconds = completedAt.difference(startTime).inSeconds;
+      final sessionId = await transaction.insert('sessions', {
+        'user_id': profileId,
+        'start_time': startTime.toIso8601String(),
+        'end_time': completedAt.toIso8601String(),
+        'duration_seconds': elapsedSeconds < 0 ? 0 : elapsedSeconds,
+      });
+      await transaction.delete(
+        'active_sessions',
+        where: 'user_id = ?',
+        whereArgs: [profileId],
+      );
+
+      return Session(
+        id: sessionId,
+        profileId: profileId,
+        startTime: startTime,
+        endTime: completedAt,
+        durationSeconds: elapsedSeconds < 0 ? 0 : elapsedSeconds,
+      );
+    });
+  }
+
+  Future<List<Session>> getSessions({
+    required int profileId,
+    DateTime? startInclusive,
+    DateTime? endExclusive,
+  }) async {
+    final database = await this.database;
+    final conditions = <String>['user_id = ?'];
+    final arguments = <Object?>[profileId];
+    if (startInclusive != null) {
+      conditions.add('start_time >= ?');
+      arguments.add(startInclusive.toUtc().toIso8601String());
+    }
+    if (endExclusive != null) {
+      conditions.add('start_time < ?');
+      arguments.add(endExclusive.toUtc().toIso8601String());
+    }
+    final rows = await database.query(
+      'sessions',
+      where: conditions.join(' AND '),
+      whereArgs: arguments,
+      orderBy: 'start_time DESC',
+    );
+    return rows.map(_sessionFromRow).toList(growable: false);
+  }
+
   Future<void> close() async {
     final database = _database;
     if (database != null) {
@@ -166,6 +279,16 @@ class DatabaseHelper {
       name: row['name']! as String,
       avatar: row['avatar']! as String,
       createdAt: DateTime.parse(row['created_at']! as String).toLocal(),
+    );
+  }
+
+  Session _sessionFromRow(Map<String, Object?> row) {
+    return Session(
+      id: row['id']! as int,
+      profileId: row['user_id']! as int,
+      startTime: DateTime.parse(row['start_time']! as String).toUtc(),
+      endTime: DateTime.parse(row['end_time']! as String).toUtc(),
+      durationSeconds: row['duration_seconds']! as int,
     );
   }
 }

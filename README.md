@@ -4,11 +4,11 @@ DUTY is a playful, offline-first toilet-time tracker for Android. It is built
 with Flutter and stores personal information on the device; there is no
 registration or backend.
 
-> **Development status:** Phases 1 and 2 are implemented. The Flutter/Android
-> foundation includes a branded theme, profile selection and creation, local
-> SQLite profile persistence, profile switching and deletion, and synchronized
-> swipe and bottom navigation. Session timing, history and statistics, and the
-> Android floating timer are still planned and are not implemented yet.
+> **Development status:** Phases 1–3 are implemented. DUTY now stores profiles
+> and active/completed sessions in SQLite, uses timestamp-derived timer
+> calculations, saves STOP results transactionally, and prompts users to resume
+> or discard an interrupted timer. History filters/statistics and the Android
+> floating timer are still planned and are not implemented yet.
 
 ## Prerequisites
 
@@ -69,5 +69,5 @@ test/
 
 SQLite is configured locally with `users`, `sessions`, `active_sessions`, and
 `app_settings` tables. Profile deletion cascades to associated sessions and
-active timers. Timer controls and completed-session history are not implemented
-yet.
+active timers. Timer start, stop, and interrupted-session recovery are
+implemented. History browsing and statistics are not implemented yet.
