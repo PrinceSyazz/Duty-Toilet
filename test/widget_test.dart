@@ -60,6 +60,40 @@ void main() {
     expect(find.text('Fact 2 · swipe for another'), findsOneWidget);
   });
 
+  testWidgets('home and settings render at compact and wide sizes', (
+    tester,
+  ) async {
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    for (final size in [const Size(320, 640), const Size(1200, 800)]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      final profiles = _MemoryProfileRepository();
+      final profile = await profiles.createProfile(name: 'Alex', avatar: '🐻');
+      await profiles.setActiveProfileId(profile.id);
+      await tester.pumpWidget(
+        _createApp(
+          profileRepository: profiles,
+          sessionRepository: _MemorySessionRepository(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(const Key('nav-history')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(const Key('nav-facts')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(const Key('nav-settings')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('floating-timer-switch')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('existing profiles can be switched and deleted', (tester) async {
     final repository = _MemoryProfileRepository();
     final sessionRepository = _MemorySessionRepository();

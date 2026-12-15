@@ -41,7 +41,7 @@ class _FunFactsScreenState extends State<FunFactsScreen> {
               ),
               const SizedBox(height: 22),
               SizedBox(
-                height: 330,
+                height: MediaQuery.sizeOf(context).width < 360 ? 400 : 330,
                 child: PageView.builder(
                   key: const Key('fun-fact-page-view'),
                   controller: _factController,
@@ -96,9 +96,10 @@ class _FunFactCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isCompact = MediaQuery.sizeOf(context).width < 360;
     return DutyCard(
       color: fact.color,
-      padding: const EdgeInsets.all(26),
+      padding: EdgeInsets.all(isCompact ? 18 : 26),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -112,14 +113,33 @@ class _FunFactCard extends StatelessWidget {
             ),
           ),
           const Spacer(),
-          Center(child: Text(fact.emoji, style: const TextStyle(fontSize: 74))),
-          const Spacer(),
-          Text(
-            fact.text,
-            style: Theme.of(
-              context,
-            ).textTheme.titleLarge?.copyWith(height: 1.35),
+          Center(
+            child: Text(
+              fact.emoji,
+              style: TextStyle(fontSize: isCompact ? 62 : 74),
+            ),
           ),
+          if (isCompact) ...[
+            const SizedBox(height: 12),
+            Expanded(
+              child: SingleChildScrollView(
+                child: Text(
+                  fact.text,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleLarge?.copyWith(height: 1.25),
+                ),
+              ),
+            ),
+          ] else ...[
+            const Spacer(),
+            Text(
+              fact.text,
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(height: 1.35),
+            ),
+          ],
         ],
       ),
     );

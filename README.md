@@ -4,14 +4,15 @@ DUTY is a playful, offline-first toilet-time tracker for Android. It is built
 with Flutter and stores personal information on the device; there is no
 registration or backend.
 
-> **Development status:** Phases 1–6 are implemented. DUTY now stores profiles
+> **Development status:** Phases 1–7 are complete. DUTY stores profiles
 > and active/completed sessions in SQLite, uses timestamp-derived timer
 > calculations, saves STOP results transactionally, prompts users to resume or
 > discard an interrupted timer, and provides daily/weekly/monthly/custom
 > history with statistics, an offline randomized Fun Facts deck, and an
-> optional Android floating timer. The floating timer compiles and its Dart
-> permission/synchronization flows are covered by tests; overlay behavior still
-> needs validation on a physical Android device or emulator.
+> optional Android floating timer. Flutter layout tests cover compact and wide
+> viewports. The Android release APK compiles and the floating timer's
+> permission/synchronization flows are covered by tests; system overlay
+> behavior still needs validation on a physical Android device or emulator.
 
 ## Prerequisites
 
@@ -64,6 +65,10 @@ available. Floating overlays are not supported on other platforms.
 Android may require notification permission for the foreground notification
 to appear in the notification drawer. The overlay's STOP control remains
 available while the overlay is visible.
+
+The automated widget tests also check compact (320 × 640) and wide
+(1200 × 800) layouts. These checks do not replace device testing of Android
+permissions, overlay placement, or notification behavior.
 
 ## Project structure
 
