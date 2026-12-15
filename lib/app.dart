@@ -21,6 +21,7 @@ class DutyApp extends StatefulWidget {
 class _DutyAppState extends State<DutyApp> {
   late final ProfileStore _profileStore;
   late final TimerStore _timerStore;
+  late final SessionRepository _sessionRepository;
   late final Future<void> _initialization;
 
   @override
@@ -29,9 +30,8 @@ class _DutyAppState extends State<DutyApp> {
     _profileStore = ProfileStore(
       repository: widget.profileRepository ?? SqliteProfileRepository(),
     );
-    _timerStore = TimerStore(
-      repository: widget.sessionRepository ?? SqliteSessionRepository(),
-    );
+    _sessionRepository = widget.sessionRepository ?? SqliteSessionRepository();
+    _timerStore = TimerStore(repository: _sessionRepository);
     _initialization = _profileStore.initialize();
   }
 
@@ -71,6 +71,7 @@ class _DutyAppState extends State<DutyApp> {
               return DutyShell(
                 profileStore: _profileStore,
                 timerStore: _timerStore,
+                sessionRepository: _sessionRepository,
                 profile: activeProfile,
               );
             },

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/session_repository.dart';
 import '../models/profile.dart';
 import '../state/profile_store.dart';
 import '../state/timer_store.dart';
@@ -14,12 +15,14 @@ class DutyShell extends StatefulWidget {
   const DutyShell({
     required this.profileStore,
     required this.timerStore,
+    required this.sessionRepository,
     required this.profile,
     super.key,
   });
 
   final ProfileStore profileStore;
   final TimerStore timerStore;
+  final SessionRepository sessionRepository;
   final Profile profile;
 
   @override
@@ -144,8 +147,13 @@ class _DutyShellState extends State<DutyShell> {
                   HomeScreen(
                     onNavigate: _goToPage,
                     timerStore: widget.timerStore,
+                    sessionRepository: widget.sessionRepository,
+                    profileId: widget.profile.id,
                   ),
-                  const HistoryScreen(),
+                  HistoryScreen(
+                    profileId: widget.profile.id,
+                    repository: widget.sessionRepository,
+                  ),
                   const FunFactsScreen(),
                   SettingsScreen(profileStore: widget.profileStore),
                 ],

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../data/session_repository.dart';
 import '../state/timer_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/duty_card.dart';
@@ -11,11 +12,15 @@ class HomeScreen extends StatefulWidget {
   const HomeScreen({
     required this.onNavigate,
     required this.timerStore,
+    required this.sessionRepository,
+    required this.profileId,
     super.key,
   });
 
   final ValueChanged<int> onNavigate;
   final TimerStore timerStore;
+  final SessionRepository sessionRepository;
+  final int profileId;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -23,6 +28,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   bool _recoveryDialogOpen = false;
+  int _completedSessionsRevision = 0;
 
   @override
   void initState() {
@@ -128,7 +134,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _stopTimer() async {
     try {
-      await widget.timerStore.stop();
+      final session = await widget.timerStore.stop();
+      if (session != null && mounted) {
+        setState(() => _completedSessionsRevision++);
+      }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -158,6 +167,12 @@ class _HomeScreenState extends State<HomeScreen> {
               timerStore: widget.timerStore,
               onStart: _startTimer,
               onStop: _stopTimer,
+            ),
+            const SizedBox(height: 14),
+            _TodayStats(
+              profileId: widget.profileId,
+              repository: widget.sessionRepository,
+              refreshRevision: _completedSessionsRevision,
             ),
             const SizedBox(height: 16),
             Row(
@@ -329,6 +344,171 @@ class _TimerCard extends StatelessWidget {
       },
     );
   }
+}
+
+class _TodayStats extends StatefulWidget {
+  const _TodayStats({
+    required this.profileId,
+    required this.repository,
+    required this.refreshRevision,
+  });
+
+  final int profileId;
+  final SessionRepository repository;
+  final int refreshRevision;
+
+  @override
+  State<_TodayStats> createState() => _TodayStatsState();
+}
+
+class _TodayStatsState extends State<_TodayStats> {
+  int _sessionCount = 0;
+  int _totalSeconds = 0;
+  bool _isLoading = true;
+  Object? _error;
+  int _loadGeneration = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant _TodayStats oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.profileId != widget.profileId ||
+        oldWidget.repository != widget.repository ||
+        oldWidget.refreshRevision != widget.refreshRevision) {
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    final generation = ++_loadGeneration;
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+    final now = DateTime.now();
+    final startOfDay = DateTime(now.year, now.month, now.day);
+    try {
+      final sessions = await widget.repository.getSessions(
+        profileId: widget.profileId,
+        startInclusive: startOfDay,
+        endExclusive: startOfDay.add(const Duration(days: 1)),
+      );
+      if (!mounted || generation != _loadGeneration) {
+        return;
+      }
+      setState(() {
+        _sessionCount = sessions.length;
+        _totalSeconds = sessions.fold<int>(
+          0,
+          (total, session) => total + session.durationSeconds,
+        );
+        _isLoading = false;
+      });
+    } catch (error) {
+      if (!mounted || generation != _loadGeneration) {
+        return;
+      }
+      setState(() {
+        _error = error;
+        _isLoading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DutyCard(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      child: _error != null
+          ? Text(
+              'Could not load today’s totals: $_error',
+              style: const TextStyle(color: Colors.red),
+            )
+          : Row(
+              children: [
+                Expanded(
+                  child: _TodayStat(
+                    label: 'TODAY',
+                    value: _isLoading
+                        ? '…'
+                        : '$_sessionCount ${_sessionCount == 1 ? 'session' : 'sessions'}',
+                    icon: Icons.today_rounded,
+                  ),
+                ),
+                Container(width: 1, height: 38, color: DutyColors.line),
+                Expanded(
+                  child: _TodayStat(
+                    label: 'TOTAL TIME',
+                    value: _isLoading
+                        ? '…'
+                        : _formatSummaryDuration(_totalSeconds),
+                    icon: Icons.schedule_rounded,
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+class _TodayStat extends StatelessWidget {
+  const _TodayStat({
+    required this.label,
+    required this.value,
+    required this.icon,
+  });
+
+  final String label;
+  final String value;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 15, color: DutyColors.orange),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: const TextStyle(
+                  color: DutyColors.muted,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.7,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 7),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(value, style: Theme.of(context).textTheme.titleMedium),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+String _formatSummaryDuration(int seconds) {
+  final hours = seconds ~/ 3600;
+  final minutes = (seconds % 3600) ~/ 60;
+  final remainingSeconds = seconds % 60;
+  if (hours > 0) {
+    return '${hours}h ${minutes.toString().padLeft(2, '0')}m';
+  }
+  return '${minutes}m ${remainingSeconds.toString().padLeft(2, '0')}s';
 }
 
 String _formatDuration(Duration duration) {

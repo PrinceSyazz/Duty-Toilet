@@ -107,6 +107,7 @@ void main() {
     expect(find.byKey(const Key('start-timer')), findsOneWidget);
     expect(sessionRepository.completedSessions, hasLength(1));
     expect(sessionRepository.activeSessions, isEmpty);
+    expect(find.text('1 session'), findsOneWidget);
   });
 
   testWidgets('interrupted sessions require an explicit recovery choice', (
@@ -140,6 +141,63 @@ void main() {
 
     expect(sessionRepository.activeSessions, isEmpty);
     expect(sessionRepository.completedSessions, isEmpty);
+  });
+
+  testWidgets('history filters periods and calculates real statistics', (
+    tester,
+  ) async {
+    final profiles = _MemoryProfileRepository();
+    final sessionRepository = _MemorySessionRepository();
+    final profile = await profiles.createProfile(name: 'Alex', avatar: '🐻');
+    await profiles.setActiveProfileId(profile.id);
+    final today = DateTime.now();
+    final morning = DateTime(today.year, today.month, today.day, 9);
+    sessionRepository.completedSessions.addAll([
+      Session(
+        id: 1,
+        profileId: profile.id,
+        startTime: morning,
+        endTime: morning.add(const Duration(minutes: 3)),
+        durationSeconds: 180,
+      ),
+      Session(
+        id: 2,
+        profileId: profile.id,
+        startTime: morning.add(const Duration(hours: 1)),
+        endTime: morning.add(const Duration(hours: 1, minutes: 5)),
+        durationSeconds: 300,
+      ),
+    ]);
+    await tester.pumpWidget(
+      DutyApp(
+        profileRepository: profiles,
+        sessionRepository: sessionRepository,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('nav-history')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('8m 00s'), findsOneWidget);
+    expect(find.text('4m 00s'), findsOneWidget);
+    expect(find.textContaining('5m 00s / 3m 00s'), findsOneWidget);
+
+    await tester.tap(find.text('Week'));
+    await tester.pumpAndSettle();
+    expect(find.text('2'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('history-next')));
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing here yet!'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('history-previous')));
+    await tester.pumpAndSettle();
+    expect(find.text('2'), findsOneWidget);
+
+    await tester.tap(find.text('Custom'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('history-start-date')), findsOneWidget);
+    expect(find.byKey(const Key('history-end-date')), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
   });
 }
 
